@@ -49,37 +49,59 @@
 **Пример для аддона:**
 ```json
 {
-    "name": "LibreAlchemyV2",
-    "description": "",
-    "type": "Addon",
-    "version": "2.4.0",
-    "license": "MIT",
-    "authors": [
-        {
-            "name": "Alfa-ao"
-        }
-    ],
-    "require": {
-        "api": "17.0.01.67",
-        "useCommonScripts": true,
-        "Alfa-ao/DnDManager": "v1.2.1",
-        "Alfa-ao/Enum": "v1.1.0",
-        "Alfa-ao/DebugService": "v1.0.0"
+    "version": "v2",
+    "userAddonInfo": {
+        "version": "2.5.1",
+        "author": "Alfa-ao"
     },
-    "files": {
+    "name": "LibreAlchemyV2",
+    "type": "Addon",
+    "license": "MIT",
+    "require": {
+        "api": "18.0.00.26",
+        "useCommonScripts": true,
+        "Alfa-ao/DebugService": "v1.0.1.2",
+        "Alfa-ao/DnDManager": "v1.5.0"
+    },
+    "ScriptFileRefs": {
         "Scripts/Config.lua": 50,
-        "Scripts/State.lua": 10,
-        "Scripts/Search/RecipeEvaluator.lua": 10,
-        "Scripts/Search/DrumShiftMapper.lua": 10,
-        "Scripts/Search/BacktrackingSearchAlgorithm.lua": 10,
         "Scripts/ClassRecipeService.lua": 10,
         "Scripts/ClassSearchService.lua": 10,
         "Scripts/ClassViewService.lua": 10,
-        "Scripts/ClassGUIAlchemyV2.lua": 10,
-        "Scripts/ClassGUITextContainer.lua": 10,
-        "Scripts/ClassAlchemyEvents.lua": 10,
-        "Scripts/ClassAvatarEvents.lua": 10,
+        "Scripts/ClassAlchemy.lua": 10,
         "Scripts/Main.lua": 0
+    },
+    "styleSheets": [
+        "Widgets/Styles.(WidgetCss).xdb"
+    ],
+    "textsGroups": {
+        "rus": "Texts/lang/rus/Locale.(UIRelatedTexts).xdb",
+        "eng": "Texts/lang/eng/Locale.(UIRelatedTexts).xdb",
+        "template": "Texts/template/Locale.(UIRelatedTexts).xdb"
+    },
+    "ForgeAddons": {
+        "downloads": [
+            "Scripts/*.lua",
+            "Texts/lang/eng/*.txt",
+            "Texts/lang/eng/Locale.(UIRelatedTexts).xdb",
+            "Texts/lang/rus/*.txt",
+            "Texts/lang/rus/Locale.(UIRelatedTexts).xdb",
+            "Texts/template/Locale.(UIRelatedTexts).xdb",
+            "Texts/template/RECIPE_LINE.txt",
+            "Texts/TextContainerFormat.txt",
+            "Textures/Background/Background.(WidgetLayerTiledTexture).xdb",
+            "Textures/Background/Texture/*.xdb",
+            "Textures/Background/Texture/Texture.(UITexture).bin",
+            "Textures/DragResize/*.xdb",
+            "Textures/DragResize/Texture/*.xdb",
+            "Textures/DragResize/Texture/Texture.(UITexture).bin",
+            "Widgets/*.xdb",
+            "Widgets/DragResize/DragBottomRight.(WidgetButton).xdb",
+            "AddonDesc.(UIAddon).xdb",
+            "AddonDescription.txt",
+            "AddonName.txt",
+            "forge.json"
+        ]
     }
 }
 ```
@@ -87,16 +109,22 @@
 **Пример для библиотеки:**
 ```json
 {
-    "name": "Debug",
+    "version": "v2",
+    "name": "SyntaxHighlighter",
     "type": "Library",
     "execute": {
         "unpack": [
-            "var_dump.lua"
+            "SyntaxHighlighter.lua",
+			"Styles.(WidgetCss).xdb"
         ]
     },
-    "files": {
-        "var_dump.lua": 21
-    }
+    "ScriptFileRefs": {
+        "/Mods/SampleCommon/CoreScripts/AddonBase.lua": 100,
+		"SyntaxHighlighter.lua": 20
+    },
+    "styleSheets": [
+		"Styles.(WidgetCss).xdb"
+    ]
 }
 ```
 
@@ -104,7 +132,7 @@
 - `name` - имя проекта.
 - `type` - тип проекта `Addon` или `Library`.
 - `require` - список зависимостей. Для аддонов включает `api` и `useCommonScripts`. Для библиотек может содержать другие библиотеки.
-- `files` - список файлов и их приоритетов загрузки.
+- `ScriptFileRefs` - список файлов и их приоритетов загрузки.
 - `execute.unpack` - "только для библиотек `Library`" список файлов, которые необходимо извлечь при установке.
 
 ### packages.json

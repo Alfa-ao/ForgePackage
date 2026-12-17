@@ -270,6 +270,11 @@ function New-ForgeJson {
             Write-Host "  -> ${section}: $($clean.Count)" -ForegroundColor DarkGray
         }
     }
+    
+    $mgr = [ForgeJsonManager]::new($Context.ForgeJsonPath)
+    $mgr.Data = [PSCustomObject]$forge
+    $mgr.Save()
+    Write-Host "Файл forge.json успешно создан." -ForegroundColor Yellow
 
     # ForgeAddons для лаунчера
     $scanAnswer = Read-Host "Сканирование файлов для лаунчера (ForgeAddons)? (Y/N)"
@@ -294,5 +299,4 @@ function New-ForgeJson {
     $mgr = [ForgeJsonManager]::new($Context.ForgeJsonPath)
     $mgr.Data = [PSCustomObject]$forge
     $mgr.Save()
-    Write-Host "Файл forge.json успешно создан." -ForegroundColor Yellow
 }

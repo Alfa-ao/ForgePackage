@@ -116,7 +116,7 @@ class ForgeSchema {
 
         $scripts = $null
         if ([ForgeSchema]::HasProp($forge, 'ScriptFileRefs')) { $scripts = $forge.ScriptFileRefs }
-        elseif ([ForgeSchema]::HasProp($forge, 'files')) { $scripts = $forge.files }
+        elseif ([ForgeSchema]::HasProp($forge, 'files')) { $scripts = $forge.files } # (HELP) files
         if ($scripts) {
             foreach ($prop in $scripts.PSObject.Properties) {
                 $p = [ForgeSchema]::NormalizePath($prop.Name)
