@@ -6,7 +6,7 @@ class ForgeJsonManager {
     [PSCustomObject]$Data
 
     static [string[]]$ArrayProps = @(
-        'unpack', 'packages', 'authors', 'keywords'
+        'unpack', 'packages', 'styleSheets', 'downloads', 'keywords'
     )
 
     ForgeJsonManager([string]$path) {
@@ -40,10 +40,19 @@ class ForgeJsonManager {
         return [array]$val
     }
 
+    [bool]IsCompatible([string]$expected) {
+        if ($null -eq $this.Data) { return $false }
+        if (-not $this.Data.PSObject.Properties['version']) { return $false }
+        $v = $this.Data.version
+        if ($null -eq $v) { return $false }
+        return ($v.ToString().Trim() -eq $expected)
+    }
+
     [void]Save() {
         if ($null -eq $this.Data) {
             throw "Нет данных для сохранения."
         }
+        $this.PruneEmpty()
         $json = $this.FormatJsonInternal($this.Data, 0)
         [System.IO.File]::WriteAllText(
             $this.FilePath,
@@ -51,11 +60,19 @@ class ForgeJsonManager {
             [System.Text.UTF8Encoding]::new($false)
         )
     }
+    
+    [void]PruneEmpty() {
+        if ($null -eq $this.Data) { return }
+        [ForgeSchema]::PruneEmptySections($this.Data)
+        if ($this.Data.PSObject.Properties['packages'] -and $this.Data.packages) {
+            foreach ($pkg in @($this.Data.packages)) {
+                [ForgeSchema]::PruneEmptySections($pkg)
+            }
+        }
+    }
 
     [void]UpdateRequire([string]$tag, [string]$version) {
-        if (-not $this.Data) {
-            $this.Data = [PSCustomObject]@{}
-        }
+        if (-not $this.Data) { $this.Data = [PSCustomObject]@{} }
         if (-not $this.Data.require) {
             $this.Data | Add-Member -NotePropertyName "require" -NotePropertyValue ([PSCustomObject]@{}) -Force
         }
@@ -77,34 +94,21 @@ class ForgeJsonManager {
         $nextIndent = "    " * ($IndentLevel + 1)
 
         if ($null -eq $Object) { return "null" }
-        
         if ($Object -is [bool]) { return $Object.ToString().ToLower() }
-        
         if ($Object -is [string]) {
             $escaped = $Object.Replace('\', '\\').Replace('"', '\"').Replace("`n", '\n').Replace("`r", '\r').Replace("`t", '\t')
             return "`"$escaped`""
         }
-        
         if ($Object -is [int] -or $Object -is [long] -or $Object -is [double] -or $Object -is [decimal]) {
             return $Object.ToString([System.Globalization.CultureInfo]::InvariantCulture)
         }
-        
+
         if ($Object -is [System.Collections.IDictionary] -or $Object -is [PSCustomObject]) {
             $items = [System.Collections.ArrayList]::new()
-            $props = if ($Object -is [System.Collections.IDictionary]) {
-                $Object.Keys
-            } else {
-                $Object.PSObject.Properties.Name
-            }
+            $props = if ($Object -is [System.Collections.IDictionary]) { $Object.Keys } else { $Object.PSObject.Properties.Name }
             foreach ($key in $props) {
-                $val = if ($Object -is [System.Collections.IDictionary]) {
-                    $Object[$key]
-                } else {
-                    $Object.$key
-                }
-                if ($key -in [ForgeJsonManager]::ArrayProps -and
-                    $null -ne $val -and
-                    $val -isnot [System.Collections.IList]) {
+                $val = if ($Object -is [System.Collections.IDictionary]) { $Object[$key] } else { $Object.$key }
+                if ($key -in [ForgeJsonManager]::ArrayProps -and $null -ne $val -and $val -isnot [System.Collections.IList]) {
                     $val = , $val
                 }
                 $formattedVal = $this.FormatJsonInternal($val, $IndentLevel + 1)
@@ -113,7 +117,7 @@ class ForgeJsonManager {
             if ($items.Count -eq 0) { return "{}" }
             return "{`n" + ($items -join ",`n") + "`n$indent}"
         }
-        
+
         if ($Object -is [System.Collections.IEnumerable]) {
             $items = [System.Collections.ArrayList]::new()
             foreach ($item in $Object) {
@@ -123,7 +127,7 @@ class ForgeJsonManager {
             if ($items.Count -eq 0) { return "[]" }
             return "[`n" + ($items -join ",`n") + "`n$indent]"
         }
-        
+
         return "`"$($Object.ToString())`""
     }
 }
