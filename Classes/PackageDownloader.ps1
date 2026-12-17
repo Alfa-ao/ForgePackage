@@ -11,14 +11,19 @@ class PackageDownloader {
     [ForgeJsonManager]$MainForgeManager
 
     PackageDownloader([string]$packagesJsonPath, [ForgeJsonManager]$mainForgeManager) {
-        $this.PackagesJsonPath  = $packagesJsonPath
-        $this.MainForgeManager  = $mainForgeManager
-        $this.Api               = [GithubApi]::new()
-        $this.ForgeCache        = @{}
+        $this.PackagesJsonPath = $packagesJsonPath
+        $this.MainForgeManager = $mainForgeManager
+        $this.Api = [GithubApi]::new()
+        $this.ForgeCache = @{}
         if (Test-Path $packagesJsonPath) {
             $raw = Get-Content $packagesJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($null -ne $raw.packages -and $raw.packages -isnot [array]) {
                 $raw.packages = [array]$raw.packages
+            }
+            foreach ($pkg in @($raw.packages)) {
+                if ($pkg -and $pkg.PSObject.Properties['forgeVersion']) {
+                    $pkg.PSObject.Properties.Remove('forgeVersion')
+                }
             }
             $this.PackagesData = $raw
         }
@@ -141,14 +146,7 @@ class PackageDownloader {
     [void]UpdatePackagesJson([PSCustomObject]$remoteForge, [string]$newVersion, [string]$sha) {
         $tagValue = "$($remoteForge._owner)/$($remoteForge._repo)"
 
-        # Версия схемы хранится отдельно, поле version занимает тег релиза
-        $schemaVersion = $null
-        if ($remoteForge.PSObject.Properties['forgeVersion']) { $schemaVersion = $remoteForge.forgeVersion }
-        elseif ($remoteForge.PSObject.Properties['version']) { $schemaVersion = $remoteForge.version }
-        if (-not $schemaVersion) { $schemaVersion = [ForgeSchema]::Version }
-        if ($remoteForge.PSObject.Properties['forgeVersion']) { $remoteForge.forgeVersion = $schemaVersion }
-        else { $remoteForge | Add-Member -NotePropertyName "forgeVersion" -NotePropertyValue $schemaVersion -Force }
-
+        if ($remoteForge.PSObject.Properties['forgeVersion']) { $remoteForge.PSObject.Properties.Remove('forgeVersion') }
         if ($remoteForge.PSObject.Properties['_owner']) { $remoteForge.PSObject.Properties.Remove('_owner') }
         if ($remoteForge.PSObject.Properties['_repo'])  { $remoteForge.PSObject.Properties.Remove('_repo') }
 
