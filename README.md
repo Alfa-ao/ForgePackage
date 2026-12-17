@@ -115,15 +115,15 @@
     "execute": {
         "unpack": [
             "SyntaxHighlighter.lua",
-			"Styles.(WidgetCss).xdb"
+            "Styles.(WidgetCss).xdb"
         ]
     },
     "ScriptFileRefs": {
         "/Mods/SampleCommon/CoreScripts/AddonBase.lua": 100,
-		"SyntaxHighlighter.lua": 20
+        "SyntaxHighlighter.lua": 20
     },
     "styleSheets": [
-		"Styles.(WidgetCss).xdb"
+        "Styles.(WidgetCss).xdb"
     ]
 }
 ```
