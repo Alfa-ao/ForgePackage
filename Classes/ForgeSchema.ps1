@@ -23,7 +23,7 @@ class ForgeSchema {
         return $path.Replace('\', '/').Trim()
     }
 
-    # Игровые пути SampleCommon абсолютные, остальные получают префикс пакета
+    # пути SampleCommon абсолютные, остальные получают префикс пакета
     static [string]FormatPath([string]$path, [string]$prefix) {
         $norm = [ForgeSchema]::NormalizePath($path)
         if ($null -eq $norm) { return $null }
@@ -79,7 +79,7 @@ class ForgeSchema {
         return $false
     }
 
-    # Удаление пустых секций ресурсов и ForgeAddons без downloads
+    # Удаление пустых секций ресурсов и forge без downloads
     static [void]PruneEmptySections($forge) {
         if ($null -eq $forge) { return }
 
@@ -90,14 +90,6 @@ class ForgeSchema {
                 [ForgeSchema]::RemoveMember($forge, $section)
             }
         }
-
-        if ([ForgeSchema]::HasMember($forge, 'ForgeAddons')) {
-            $node = [ForgeSchema]::GetMember($forge, 'ForgeAddons')
-            $downloads = [ForgeSchema]::GetMember($node, 'downloads')
-            if ([ForgeSchema]::IsEmptyValue($downloads)) {
-                [ForgeSchema]::RemoveMember($forge, 'ForgeAddons')
-            }
-        }
     }
 
     # ---------- перечни файлов ----------
@@ -106,17 +98,9 @@ class ForgeSchema {
     static [string[]]CollectFiles([PSCustomObject]$forge) {
         $list = [System.Collections.Generic.List[string]]::new()
         if ($null -eq $forge) { return [string[]]@() }
-
-        if ([ForgeSchema]::HasProp($forge, 'execute') -and $forge.execute -and $forge.execute.unpack) {
-            foreach ($item in @($forge.execute.unpack)) {
-                $p = [ForgeSchema]::NormalizePath([string]$item)
-                if ($p) { $list.Add($p.TrimStart('/')) }
-            }
-        }
-
+        
         $scripts = $null
         if ([ForgeSchema]::HasProp($forge, 'ScriptFileRefs')) { $scripts = $forge.ScriptFileRefs }
-        elseif ([ForgeSchema]::HasProp($forge, 'files')) { $scripts = $forge.files } # (HELP) files
         if ($scripts) {
             foreach ($prop in $scripts.PSObject.Properties) {
                 $p = [ForgeSchema]::NormalizePath($prop.Name)

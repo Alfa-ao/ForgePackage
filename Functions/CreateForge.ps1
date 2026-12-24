@@ -1,7 +1,6 @@
 ﻿# =============================================
 # Functions/CreateForge.ps1
 # =============================================
-
 # Чтение версии API из game.version
 function Get-GameApiVersion {
     param([string]$GameInstallPath)
@@ -56,15 +55,11 @@ function New-ForgeJson {
     param(
         [ForgeContext]$Context,
         [ForgeConfig]$Config,
-        [string]$GameInstallPath,
-        [PSCustomObject]$LegacyData
+        [string]$GameInstallPath
     )
-
     $answer = Read-Host "Создать forge.json? (Y/N)"
     if ($answer -notmatch '^[Yy1]$') { Stop-Process -Id $PID -Force }
-
     Write-WarningBlock -Text "Create: генерация forge.json $($Config.ForgeVersion)"
-
     $xml = $null
     if (Test-Path $Context.XdbPath) {
         try {
@@ -74,49 +69,15 @@ function New-ForgeJson {
             Write-Host "  -> Ошибка чтения UIAddon." -ForegroundColor Yellow
         }
     }
-
-    # Наследование данных прежнего файла
-    # (HELP) в будущем удалить поддержку логики
-    $legacyPriority = @{}
-    $legacyRequire  = $null
-    $legacyVersion  = $null
-    $legacyAuthor   = $null
-    if ($LegacyData) {
-        $legacyScripts = $null
-        if ($LegacyData.PSObject.Properties['ScriptFileRefs']) { $legacyScripts = $LegacyData.ScriptFileRefs }
-        elseif ($LegacyData.PSObject.Properties['files']) { $legacyScripts = $LegacyData.files }
-        if ($legacyScripts) {
-            foreach ($prop in $legacyScripts.PSObject.Properties) {
-                $key = $prop.Name.Replace('\', '/').TrimStart('/')
-                $legacyPriority[$key] = $prop.Value
-            }
-        }
-        $legacyRequire = $LegacyData.require
-        if ($LegacyData.PSObject.Properties['userAddonInfo'] -and $LegacyData.userAddonInfo) {
-            $legacyVersion = $LegacyData.userAddonInfo.version
-            $legacyAuthor  = $LegacyData.userAddonInfo.author
-        } else {
-            $legacyVersion = $LegacyData.version
-            if ($LegacyData.PSObject.Properties['author']) { $legacyAuthor = $LegacyData.author }
-            elseif ($LegacyData.PSObject.Properties['authors'] -and $LegacyData.authors) {
-                $first = @($LegacyData.authors)[0]
-                if ($first -is [string]) { $legacyAuthor = $first }
-                elseif ($first.name) { $legacyAuthor = $first.name }
-            }
-        }
-    }
-
     $forge = [ordered]@{}
     $forge["version"] = $Config.ForgeVersion
-
     # userAddonInfo
     $info = [ordered]@{}
     Write-Host "  -> Определение 'userAddonInfo'..." -ForegroundColor Gray
-    
     # userAddonInfo.version
     Write-Host "    -> Определение 'version'..." -ForegroundColor DarkGray
-    $addonVersion = $legacyVersion
-    if ([string]::IsNullOrWhiteSpace($addonVersion) -and $xml -and $xml.UIAddon.userAddonInfo.version) {
+    $addonVersion = $null
+    if ($xml -and $xml.UIAddon.userAddonInfo.version) {
         $rawVersion = [string]$xml.UIAddon.userAddonInfo.version
         $numVersion = 0.0
         if ([double]::TryParse($rawVersion, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$numVersion)) {
@@ -132,11 +93,10 @@ function New-ForgeJson {
     }
     $info["version"] = [string]$addonVersion
     Write-Host "      -> $addonVersion" -ForegroundColor Green
-
     # userAddonInfo.author
     Write-Host "    -> Определение 'author'..." -ForegroundColor DarkGray
-    $authorName = $legacyAuthor
-    if ([string]::IsNullOrWhiteSpace($authorName) -and $xml -and $xml.UIAddon.userAddonInfo.author) {
+    $authorName = $null
+    if ($xml -and $xml.UIAddon.userAddonInfo.author) {
         $authorName = [string]$xml.UIAddon.userAddonInfo.author
     }
     if ([string]::IsNullOrWhiteSpace($authorName)) {
@@ -146,33 +106,21 @@ function New-ForgeJson {
     }
     $info["author"] = [string]$authorName
     Write-Host "      -> $authorName" -ForegroundColor Green
-    
     $forge["userAddonInfo"] = $info
-    
     # name
     Write-Host "  -> Определение 'name'..." -ForegroundColor Gray
     $forge["name"] = $Context.SelectedAddon.Name
     Write-Host "    -> $($forge['name'])" -ForegroundColor Green
-    
     # type
     Write-Host "  -> Определение 'type'..." -ForegroundColor Gray
     $forge["type"] = "Addon"
     Write-Host "    -> $($forge['type'])" -ForegroundColor Green
-    
-    # license
-    Write-Host "  -> Определение 'license'..." -ForegroundColor Gray
-    $forge["license"] = "MIT"
-    Write-Host "    -> $($forge['license'])" -ForegroundColor Green
-
     # require
     $require = [ordered]@{}
     Write-Host "  -> Определение 'require'..." -ForegroundColor Gray
-    
     # require.api
     Write-Host "    -> Определение 'api'..." -ForegroundColor DarkGray
     $apiVersion = Get-GameApiVersion -GameInstallPath $GameInstallPath
-    # (HELP) в будущем удалить поддержку логики
-    if ([string]::IsNullOrWhiteSpace($apiVersion) -and $legacyRequire) { $apiVersion = $legacyRequire.api }
     if ([string]::IsNullOrWhiteSpace($apiVersion)) {
         Write-Host "      -> Версия API не найдена." -ForegroundColor Yellow
         $apiVersion = Read-Host "      Введите версию API"
@@ -180,16 +128,12 @@ function New-ForgeJson {
     }
     $require["api"] = $apiVersion
     Write-Host "      -> $($require['api'])" -ForegroundColor Green
-    
     # require.useCommonScripts
     Write-Host "    -> Определение 'useCommonScripts'..." -ForegroundColor DarkGray
     $useCommon = $false
     if ($xml -and $xml.UIAddon.userAddonInfo.useCommonScripts -eq 'true') { $useCommon = $true }
-    # (HELP) в будущем удалить поддержку логики
-    elseif ($legacyRequire -and $legacyRequire.useCommonScripts -eq $true) { $useCommon = $true }
     $require["useCommonScripts"] = $useCommon
     Write-Host "      -> $($require['useCommonScripts'])" -ForegroundColor Green
-    
     # require.[Packages]
     Write-Host "  -> Определение 'Packages'..." -ForegroundColor Gray
     if (Test-Path $Context.PackagesJsonPath) {
@@ -197,64 +141,60 @@ function New-ForgeJson {
             $packagesJson = Get-Content $Context.PackagesJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($packagesJson.version -eq $Config.PackagesVersion) {
                 foreach ($pkg in @($packagesJson.packages)) {
-                    if ($pkg -and $pkg.tag -and $pkg.version) {
-                        $require[$pkg.tag] = $pkg.version
-                        Write-Host "    -> Add require: " -ForegroundColor Green -NoNewline
-                        Write-Host "$($pkg.tag) [$($pkg.version)]" -ForegroundColor Yellow
-                    }
+                    if (-not $pkg.tag) { continue }
+                    $isRoot = (-not $pkg.requiredBy -or @($pkg.requiredBy) -contains 'forge')
+                    if (-not $isRoot) { continue }
+                    $spec = if ($pkg.constraints) { [string]@($pkg.constraints)[0] } else { [string]$pkg.version }
+                    $require[$pkg.tag] = $spec
+                    Write-Host "    -> Add require: $($pkg.tag) [$spec]" -ForegroundColor Yellow
                 }
             } else {
-                Write-Host "    [!] " -ForegroundColor Red -NoNewline
-                Write-Host "Warning: У пакета отсутствуют tag или version." -ForegroundColor Yellow
-                
                 Write-Host "    [!] Версия packages.json несовместима." -ForegroundColor Yellow
             }
         } catch {
             Write-Host "    [!] Ошибка чтения packages.json." -ForegroundColor Yellow
         }
     }
-    # (HELP) в будущем удалить поддержку логики
-    if ($legacyRequire) {
-        foreach ($prop in $legacyRequire.PSObject.Properties) {
-            if ($prop.Name -in @('api', 'useCommonScripts')) { continue }
-            if ($prop.Name -notmatch "^[^/]+/[^/]+$") { continue }
-            if ($require.Contains($prop.Name)) { continue }
-            $require[$prop.Name] = $prop.Value
-            Write-Host "    -> Add require (legacy): " -ForegroundColor Green -NoNewline
-            Write-Host "$($prop.Name) [$($prop.Value)]" -ForegroundColor Yellow
-        }
-    }
     $forge["require"] = $require
-
     # ScriptFileRefs
     $scripts = [ordered]@{}
     Write-Host "  -> Определение 'ScriptFileRefs'..." -ForegroundColor Gray
     foreach ($ref in [XdbManager]::ReadHrefList($xml, [ForgeSchema]::ScriptSection)) {
         if ($ref -match "^Packages/") { continue }
-        $key = $ref #.TrimStart('/')
         $priority = 10
-        if ($legacyPriority.ContainsKey($key)) { $priority = $legacyPriority[$key] }
         if ([ForgeContext]::CommonScriptsPriority.ContainsKey($ref)) {
             $priority = [ForgeContext]::CommonScriptsPriority[$ref]
         }
-        $scripts[$key] = $priority
+        $scripts[$ref] = $priority
         Write-Host "    -> Add file: " -ForegroundColor Green -NoNewline
-        Write-Host "$($key): [Priority: $priority]" -ForegroundColor Yellow
+        Write-Host "$($ref): [Priority: $priority]" -ForegroundColor Yellow
     }
     $forge[[ForgeSchema]::ScriptSection] = $scripts
-
+    # Единый обход дерева для styleSheets и forge.downloads
+    Write-Host "  -> Сканирование дерева аддона..." -ForegroundColor DarkYellow
+    $scanFiles = @(Get-ForgeScanFiles -RootPath $Context.SelectedAddon.FullName `
+        -ExcludeDirs $Config.ScanExcludeDirs `
+        -ExcludeFiles $Config.ScanExcludeFiles)
     # styleSheets
     $styles = [System.Collections.Generic.List[string]]::new()
     foreach ($href in [XdbManager]::ReadHrefList($xml, [ForgeSchema]::StyleSection)) {
         if ($href -match "^/?Packages/") { continue }
-        #$styles.Add($href.TrimStart('/'))
         $styles.Add($href)
+    }
+    # Файлы .(WidgetCss).xdb из дерева дополняют секцию
+    $known = @($styles | ForEach-Object { $_.Replace('\', '/').TrimStart('/').ToLower() })
+    foreach ($path in (Get-ForgeStyleSheets -ScanFiles $scanFiles)) {
+        $key = $path.Replace('\', '/').TrimStart('/').ToLower()
+        if ($known -contains $key) { continue }
+        $styles.Add($path)
+        $known += $key
+        Write-Host "    -> Add styleSheet: " -ForegroundColor Green -NoNewline
+        Write-Host "$path" -ForegroundColor Yellow
     }
     if ($styles.Count -gt 0) {
         $forge[[ForgeSchema]::StyleSection] = [string[]]$styles.ToArray()
         Write-Host "  -> styleSheets: $($styles.Count)" -ForegroundColor DarkGray
     }
-
     # Группы ресурсов
     foreach ($section in [ForgeSchema]::GroupSections) {
         $map = [XdbManager]::ReadGroups($xml, $section, [ForgeSchema]::GroupItemName[$section])
@@ -262,7 +202,6 @@ function New-ForgeJson {
         foreach ($key in $map.Keys) {
             $href = [string]$map[$key]
             if ($href -match "^/?Packages/") { continue }
-            #$clean[$key] = $href.TrimStart('/')
             $clean[$key] = $href
         }
         if ($clean.Count -gt 0) {
@@ -270,33 +209,97 @@ function New-ForgeJson {
             Write-Host "  -> ${section}: $($clean.Count)" -ForegroundColor DarkGray
         }
     }
-    
-    $mgr = [ForgeJsonManager]::new($Context.ForgeJsonPath)
-    $mgr.Data = [PSCustomObject]$forge
-    $mgr.Save()
-    Write-Host "Файл forge.json успешно создан." -ForegroundColor Yellow
-
-    # ForgeAddons для лаунчера
-    $scanAnswer = Read-Host "Сканирование файлов для лаунчера (ForgeAddons)? (Y/N)"
-    if ($scanAnswer -match '^[Yy1]$') {
-        Write-Host "  -> Сканирование дерева аддона..." -ForegroundColor DarkYellow
-        $downloads = Get-ForgeDownloadList -RootPath $Context.SelectedAddon.FullName `
-            -ExcludeDirs $Config.ScanExcludeDirs `
-            -ExcludeFiles $Config.ScanExcludeFiles `
-            -MinFilesForWildcard $Config.WildcardMinFiles
-        if ($downloads.Count -gt 0) {
-            $forge["ForgeAddons"] = [ordered]@{ downloads = [string[]]$downloads }
-            foreach ($item in $downloads) {
-                Write-Host "    -> $item" -ForegroundColor DarkGray
-            }
-            Write-Host "  -> ForgeAddons.downloads: $($downloads.Count)" -ForegroundColor Green
-        } else {
-            Write-Host "  -> Подходящие файлы не найдены." -ForegroundColor Yellow
+    $downloads = @(Get-ForgeDownloadList -RootPath $Context.SelectedAddon.FullName `
+        -ExcludeDirs $Config.ScanExcludeDirs `
+        -ExcludeFiles $Config.ScanExcludeFiles `
+        -MinFilesForWildcard $Config.WildcardMinFiles `
+        -ScanFiles $scanFiles)
+    if ($downloads.Count -gt 0) {
+        $forge["forge"] = [ordered]@{ downloads = [string[]]$downloads }
+        foreach ($item in $downloads) {
+            Write-Host "    -> $item" -ForegroundColor DarkGray
         }
+        Write-Host "  -> forge.downloads: $($downloads.Count)" -ForegroundColor Green
+    } else {
+        Write-Host "  -> Файлы не найдены." -ForegroundColor Yellow
     }
-
     Write-Host "Сохранение JSON..." -ForegroundColor Gray
     $mgr = [ForgeJsonManager]::new($Context.ForgeJsonPath)
     $mgr.Data = [PSCustomObject]$forge
     $mgr.Save()
+    Write-Host "Файл forge.json успешно создан." -ForegroundColor Yellow
+}
+
+# Генерация forge.json для библиотеки
+function New-LibraryForgeJson {
+    param(
+        [System.IO.DirectoryInfo]$Root,
+        [ForgeConfig]$Config
+    )
+    Write-WarningBlock -Text "Create: генерация forge.json $($Config.ForgeVersion)"
+    $forge = [ordered]@{}
+    $forge["version"] = $Config.ForgeVersion
+    # name
+    Write-Host "  -> Определение 'name'..." -ForegroundColor Gray
+    $forge["name"] = $Root.Name
+    Write-Host "    -> $($forge['name'])" -ForegroundColor Green
+    # type
+    Write-Host "  -> Определение 'type'..." -ForegroundColor Gray
+    $forge["type"] = "Library"
+    Write-Host "    -> $($forge['type'])" -ForegroundColor Green
+    # Единый обход дерева для ScriptFileRefs, styleSheets и forge.downloads
+    Write-Host "  -> Сканирование дерева библиотеки..." -ForegroundColor DarkYellow
+    $scanFiles = @(Get-ForgeScanFiles -RootPath $Root.FullName `
+        -ExcludeDirs $Config.ScanExcludeDirs `
+        -ExcludeFiles $Config.ScanExcludeFiles)
+    # ScriptFileRefs
+    $scripts = [ordered]@{}
+    Write-Host "  -> Определение 'ScriptFileRefs'..." -ForegroundColor Gray
+    $luaPaths = [System.Collections.Generic.List[string]]::new()
+    foreach ($file in $scanFiles) {
+        if (-not $file.Allowed) { continue }
+        if ($file.Name -notmatch '\.lua$') { continue }
+        $rel = if ($file.Dir) { "$($file.Dir)/$($file.Name)" } else { $file.Name }
+        $luaPaths.Add($rel)
+    }
+    foreach ($path in ($luaPaths | Sort-Object)) {
+        $scripts[$path] = 20
+        Write-Host "    -> Add file: " -ForegroundColor Green -NoNewline
+        Write-Host "$($path): [Priority: 20]" -ForegroundColor Yellow
+    }
+    $forge[[ForgeSchema]::ScriptSection] = $scripts
+    # styleSheets
+    $styles = [System.Collections.Generic.List[string]]::new()
+    foreach ($path in (Get-ForgeStyleSheets -ScanFiles $scanFiles)) {
+        $styles.Add($path)
+        Write-Host "    -> Add styleSheet: " -ForegroundColor Green -NoNewline
+        Write-Host "$path" -ForegroundColor Yellow
+    }
+    if ($styles.Count -gt 0) {
+        $forge[[ForgeSchema]::StyleSection] = [string[]]$styles.ToArray()
+        Write-Host "  -> styleSheets: $($styles.Count)" -ForegroundColor DarkGray
+    }
+    
+    Write-Host "  -> Определение 'forge'..." -ForegroundColor Gray
+    # forge.downloads
+    $downloads = @(Get-ForgeDownloadList -RootPath $Root.FullName `
+        -ExcludeDirs $Config.ScanExcludeDirs `
+        -ExcludeFiles $Config.ScanExcludeFiles `
+        -MinFilesForWildcard $Config.WildcardMinFiles `
+        -ScanFiles $scanFiles)
+    if ($downloads.Count -gt 0) {
+        $forge["forge"] = [ordered]@{ downloads = [string[]]$downloads }
+        foreach ($item in $downloads) {
+            Write-Host "    -> Add forge.downloads: " -ForegroundColor Green -NoNewline
+            Write-Host "$item" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "  -> Файлы не найдены." -ForegroundColor Yellow
+    }
+    $forgeJsonPath = Join-Path $Root.FullName "forge.json"
+    Write-Host "Сохранение forge.json..." -ForegroundColor Gray
+    $mgr = [ForgeJsonManager]::new($forgeJsonPath)
+    $mgr.Data = [PSCustomObject]$forge
+    $mgr.Save()
+    Write-Host "Файл forge.json успешно создан." -ForegroundColor Green
 }

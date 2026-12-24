@@ -94,8 +94,7 @@ class GitignoreFilter {
         }
         return $result
     }
-
-    # Исключение родительского каталога распространяется на вложенные файлы
+    
     [bool]IsIgnored([string]$relativePath, [bool]$isDirectory) {
         $path = [ForgeSchema]::NormalizePath($relativePath)
         if (-not $path) { return $false }

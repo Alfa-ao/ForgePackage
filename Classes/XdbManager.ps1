@@ -154,7 +154,6 @@ class XdbManager {
         if ($null -eq $source) { return }
         $node = $null
         if ([ForgeSchema]::HasProp($source, 'ScriptFileRefs')) { $node = $source.ScriptFileRefs }
-        elseif ([ForgeSchema]::HasProp($source, 'files')) { $node = $source.files }
         if ($null -eq $node) { return }
 
         foreach ($prop in $node.PSObject.Properties) {
@@ -165,7 +164,7 @@ class XdbManager {
             if ([double]::TryParse([string]$prop.Value, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
                 $priority = $parsed
             }
-            # Жесткие приоритеты CoreScripts важнее значений из forge.json
+            # Жесткие приоритеты CoreScripts
             if ([ForgeContext]::CommonScriptsPriority.ContainsKey($path)) {
                 $priority = [ForgeContext]::CommonScriptsPriority[$path]
             }

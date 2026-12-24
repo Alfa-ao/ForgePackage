@@ -6,7 +6,7 @@ class ForgeJsonManager {
     [PSCustomObject]$Data
 
     static [string[]]$ArrayProps = @(
-        'unpack', 'packages', 'styleSheets', 'downloads', 'keywords'
+        'packages', 'styleSheets', 'downloads', 'keywords', 'constraints', 'requiredBy'
     )
 
     ForgeJsonManager([string]$path) {

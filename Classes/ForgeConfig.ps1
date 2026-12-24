@@ -5,13 +5,13 @@ class ForgeConfig {
     [string]$registryPath    = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\gcgame_0.359"
     [string]$PackagesVersion = "v2" # packages.json
     [string]$ForgeVersion    = "v2" # forge.json
-    [string]$AppVersion      = "1.1.0" # GitHub
+    [string]$AppVersion      = "1.2.0" # GitHub
     [string]$ScriptName      = "ForgePackage"
     [string]$RepoOwner       = "Alfa-ao"
     [string]$RepoName        = "ForgePackage"
     [int]$WildcardMinFiles   = 2
     [string[]]$ScanExcludeDirs  = @('Packages', 'Backups', '.git')
-    [string[]]$ScanExcludeFiles = @('.gitignore')
+    [string[]]$ScanExcludeFiles = @('.gitignore', 'forge.json', '.editorconfig', '*.md', '*.png', '*.tga', '*.code-workspace')
     [string]$ScriptDir
     [string]$ScriptFileName
     [string]$ScriptPath
