@@ -88,7 +88,7 @@ function Sync-LockApiVersion {
     if (-not $Downloader.PackagesData) {
         $Downloader.PackagesData = [PSCustomObject]@{ version = "v2"; packages = [array]@() }
     }
-    $current = $null
+    $current = "Undefined"
     if ($Downloader.PackagesData.PSObject.Properties['api']) { $current = $Downloader.PackagesData.api }
     if ($current -ne $actualApi) {
         Write-Host "  -> API: '$current' -> '$actualApi'" -ForegroundColor DarkGray
