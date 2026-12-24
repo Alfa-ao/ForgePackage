@@ -19,7 +19,7 @@
     sudo snap install powershell --classic
     ```
 
-    и запускайте скрипты командой pwsh.
+    и запускать скрипты командой pwsh.
 
 ## Запуск
 
