@@ -1,2 +1,5 @@
 *.cmd
 *.txt
+build.ps1
+dist
+helpers

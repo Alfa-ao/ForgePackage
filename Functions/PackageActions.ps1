@@ -77,24 +77,6 @@ function Remove-PackageFiles {
     }
 }
 
-
-function Sync-LockApiVersion {
-    param(
-        [PackageDownloader]$Downloader,
-        [string]$GameInstallPath
-    )
-    $actualApi = Get-GameApiVersion -GameInstallPath $GameInstallPath
-    if ([string]::IsNullOrWhiteSpace($actualApi)) { return }
-    if (-not $Downloader.PackagesData) {
-        $Downloader.PackagesData = [PSCustomObject]@{ version = "v2"; packages = [array]@() }
-    }
-    $current = "Undefined"
-    if ($Downloader.PackagesData.PSObject.Properties['api']) { $current = $Downloader.PackagesData.api }
-    if ($current -ne $actualApi) {
-        Write-Host "  -> API: '$current' -> '$actualApi'" -ForegroundColor DarkGray
-        $Downloader.PackagesData | Add-Member -NotePropertyName "api" -NotePropertyValue $actualApi -Force
-    }
-}
 function Install-PackageDependencies {
     param([ForgeContext]$Ctx, [ForgeConfig]$Config)
     $forgeMgr = [ForgeJsonManager]::new($Ctx.ForgeJsonPath)
@@ -110,7 +92,7 @@ function Install-PackageDependencies {
             packages = [array]@()
         }
     }
-    Sync-LockApiVersion -Downloader $downloader -GameInstallPath $Ctx.GameInstallPath
+    
     $installedCount = 0
     $skippedCount   = 0
     foreach ($prop in $requireNode.PSObject.Properties) {
@@ -189,7 +171,6 @@ function Require-Package {
     param([string]$TargetTag, [ForgeContext]$Ctx)
     $forgeMgr = [ForgeJsonManager]::new($Ctx.ForgeJsonPath)
     $downloader = [PackageDownloader]::new($Ctx.PackagesJsonPath, $forgeMgr)
-    Sync-LockApiVersion -Downloader $downloader -GameInstallPath $Ctx.GameInstallPath
     $downloader.ResolveTrueCasing($TargetTag)
     $tag = "$($downloader.ResolvedOwner)/$($downloader.ResolvedRepo)"
     $existingPkg = $downloader.FindPackage($tag)
@@ -213,7 +194,7 @@ function Require-Package {
         return
     }
     # Декларация совместимости от текущей версии
-    $constraint = "^$($latestTag.TrimStart('v'))"
+    $constraint = '^' + ($latestTag -replace '^[vV]', '')
     $downloader.UpdatePackagesJson($remoteForge, $latestTag, $latestSha, $constraint, "forge")
     $pkgMgr = [ForgeJsonManager]::new($Ctx.PackagesJsonPath)
     $pkgMgr.Data = $downloader.PackagesData

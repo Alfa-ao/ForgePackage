@@ -156,6 +156,8 @@ function New-ForgeJson {
         }
     }
     $forge["require"] = $require
+    
+    
     # ScriptFileRefs
     $scripts = [ordered]@{}
     Write-Host "  -> Определение 'ScriptFileRefs'..." -ForegroundColor Gray
@@ -169,7 +171,20 @@ function New-ForgeJson {
         Write-Host "    -> Add file: " -ForegroundColor Green -NoNewline
         Write-Host "$($ref): [Priority: $priority]" -ForegroundColor Yellow
     }
+
+    # Прерывание при отсутствии скриптов (секция обязательна по документации)
+    if ($scripts.Count -eq 0) {
+        Write-Host ""
+        Write-WarningBlock -Text "Ошибка: Не найдено ни одного скрипта."
+        Write-Host "  Секция <ScriptFileRefs> обязательна для работы аддона." -ForegroundColor Red
+        Write-Host "  Проверьте XDB или добавьте Lua-файлы в папку аддона." -ForegroundColor Red
+        Read-Host "Нажмите Enter для выхода"
+        Stop-Process -Id $PID -Force
+    }
+
     $forge[[ForgeSchema]::ScriptSection] = $scripts
+    
+    
     # Единый обход дерева для styleSheets и forge.downloads
     Write-Host "  -> Сканирование дерева аддона..." -ForegroundColor DarkYellow
     $scanFiles = @(Get-ForgeScanFiles -RootPath $Context.SelectedAddon.FullName `
@@ -252,6 +267,9 @@ function New-LibraryForgeJson {
     $scanFiles = @(Get-ForgeScanFiles -RootPath $Root.FullName `
         -ExcludeDirs $Config.ScanExcludeDirs `
         -ExcludeFiles $Config.ScanExcludeFiles)
+    
+    
+    
     # ScriptFileRefs
     $scripts = [ordered]@{}
     Write-Host "  -> Определение 'ScriptFileRefs'..." -ForegroundColor Gray
@@ -267,7 +285,20 @@ function New-LibraryForgeJson {
         Write-Host "    -> Add file: " -ForegroundColor Green -NoNewline
         Write-Host "$($path): [Priority: 20]" -ForegroundColor Yellow
     }
+
+    # Прерывание при отсутствии скриптов (секция обязательна по документации)
+    if ($scripts.Count -eq 0) {
+        Write-Host ""
+        Write-WarningBlock -Text "Ошибка: Не найдено ни одного Lua-файла."
+        Write-Host "  Секция <ScriptFileRefs> обязательна для работы библиотеки." -ForegroundColor Red
+        Write-Host "  Добавьте .lua файлы в выбранную папку." -ForegroundColor Red
+        Read-Host "Нажмите Enter для выхода"
+        Stop-Process -Id $PID -Force
+    }
+
     $forge[[ForgeSchema]::ScriptSection] = $scripts
+    
+    
     # styleSheets
     $styles = [System.Collections.Generic.List[string]]::new()
     foreach ($path in (Get-ForgeStyleSheets -ScanFiles $scanFiles)) {

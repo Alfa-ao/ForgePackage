@@ -6,15 +6,18 @@ function Invoke-ScriptUpdate {
         [ForgeConfig]$Config,
         [GithubApi]$Api
     )
-
     Write-Host "Проверка обновлений..." -ForegroundColor DarkGray
     try {
-        $response = $Api.GetLatestRelease($Config.RepoOwner, $Config.RepoName)
-        $latestTag = $response.tag_name
-        $latestVersion = $latestTag.TrimStart('v')
+        $response   = $Api.GetLatestRelease($Config.RepoOwner, $Config.RepoName)
+        $latestTag  = [string]$response.tag_name
         $releaseUrl = $response.html_url
-
-        if ([version]$latestVersion -gt [version]$Config.AppVersion) {
+        $latest  = [ForgeVersion]::Parse($latestTag)
+        $current = [ForgeVersion]::Parse($Config.AppVersion)
+        if ($null -eq $latest) {
+            Write-Host "Тег релиза '$latestTag' не разобран как версия." -ForegroundColor DarkGray
+            return
+        }
+        if ($null -eq $current -or $latest.CompareTo($current) -gt 0) {
             Write-Host "Доступна новая версия: $latestTag" -ForegroundColor Yellow
             Write-Host "Ссылка на релиз: $releaseUrl" -ForegroundColor Cyan
         } else {

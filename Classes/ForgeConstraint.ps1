@@ -1,32 +1,48 @@
-# =============================================
+﻿# =============================================
 # Classes/ForgeConstraint.ps1
 # =============================================
-# Разбор ограничений версий: ^1.5.0, ~1.0.3, 1.5.0, *
+# Ограничения версий: ^1.5.0, ~1.0, 1.5, 1.1.1.1, ^1.2-beta, *, latest
 class ForgeConstraint {
-    static [version]ParseTag([string]$tag) {
-        if ([string]::IsNullOrWhiteSpace($tag)) { return $null }
-        $clean = $tag.Trim().TrimStart('v', 'V')
-        $parsed = $null
-        if ([version]::TryParse($clean, [ref]$parsed)) { return $parsed }
-        return $null
+    # Разрешить prerelease для любых ограничений
+    static [bool]$AllowPrerelease = $false
+
+    static [ForgeVersion]ParseTag([string]$tag) {
+        return [ForgeVersion]::Parse($tag)
     }
-    
-    static [version]Normalize([version]$v) {
-        $minor = if ($v.Minor -lt 0) { 0 } else { $v.Minor }
-        $build = if ($v.Build -lt 0) { 0 } else { $v.Build }
-        return [version]::new($v.Major, $minor, $build)
-    }
-    
+
     static [bool]IsExact([string]$spec) {
         if ([string]::IsNullOrWhiteSpace($spec)) { return $false }
         $s = $spec.Trim()
         if ($s -eq '*' -or $s -eq 'latest') { return $false }
         if ($s[0] -eq '^' -or $s[0] -eq '~') { return $false }
-        return ($null -ne [ForgeConstraint]::ParseTag($s))
+        return ($null -ne [ForgeVersion]::Parse($s))
     }
-    
+
+    # prerelease внутри диапазона только при суффиксе в самом ограничении
+    hidden static [bool]PrereleaseAllowed([ForgeVersion]$ver, [ForgeVersion]$base) {
+        if (-not $ver.IsPrerelease) { return $true }
+        if ([ForgeConstraint]::AllowPrerelease) { return $true }
+        if (-not $base.IsPrerelease) { return $false }
+        return ($ver.Major -eq $base.Major -and $ver.Minor -eq $base.Minor -and $ver.Patch -eq $base.Patch)
+    }
+
+    # Верхняя граница диапазона, само значение не входит
+    hidden static [ForgeVersion]UpperBound([ForgeVersion]$base, [string]$op) {
+        if ($op -eq '~') {
+            if ($base.Parts -ge 2) { return [ForgeVersion]::FromParts($base.Major, $base.Minor + 1, 0, 0) }
+            return [ForgeVersion]::FromParts($base.Major + 1, 0, 0, 0)
+        }
+        if ($base.Major -gt 0) { return [ForgeVersion]::FromParts($base.Major + 1, 0, 0, 0) }
+        if ($base.Parts -eq 1) { return [ForgeVersion]::FromParts(1, 0, 0, 0) }
+        if ($base.Minor -gt 0) { return [ForgeVersion]::FromParts(0, $base.Minor + 1, 0, 0) }
+        if ($base.Parts -eq 2) { return [ForgeVersion]::FromParts(0, 1, 0, 0) }
+        if ($base.Patch -gt 0) { return [ForgeVersion]::FromParts(0, 0, $base.Patch + 1, 0) }
+        if ($base.Parts -eq 3) { return [ForgeVersion]::FromParts(0, 0, 1, 0) }
+        return [ForgeVersion]::FromParts(0, 0, 0, $base.Revision + 1)
+    }
+
     static [bool]Test([string]$tag, [string]$spec) {
-        $ver = [ForgeConstraint]::ParseTag($tag)
+        $ver = [ForgeVersion]::Parse($tag)
         if ($null -eq $ver) { return $false }
         if ([string]::IsNullOrWhiteSpace($spec)) { return $false }
         $s = $spec.Trim()
@@ -34,30 +50,23 @@ class ForgeConstraint {
         $op = ''
         if ($s[0] -eq '^' -or $s[0] -eq '~') {
             $op = [string]$s[0]
-            $s = $s.Substring(1)
+            $s = $s.Substring(1).Trim()
         }
-        $baseRaw = [ForgeConstraint]::ParseTag($s)
-        if ($null -eq $baseRaw) { return $false }
-        $base = [ForgeConstraint]::Normalize($baseRaw)
-        $ver3 = [ForgeConstraint]::Normalize($ver)
-        if ($ver3 -lt $base) { return $false }
-        if ($op -eq '') { return ($ver3 -eq $base) }
-        $upper = $null
-        if ($op -eq '~') {
-            $upper = [version]::new($base.Major, $base.Minor + 1, 0)
-        } else {
-            if ($base.Major -gt 0) { $upper = [version]::new($base.Major + 1, 0, 0) }
-            elseif ($base.Minor -gt 0) { $upper = [version]::new(0, $base.Minor + 1, 0) }
-            else { $upper = [version]::new(0, 0, $base.Build + 1) }
-        }
-        return ($ver3 -lt $upper)
+        $base = [ForgeVersion]::Parse($s)
+        if ($null -eq $base) { return $false }
+        if (-not [ForgeConstraint]::PrereleaseAllowed($ver, $base)) { return $false }
+        $cmp = $ver.CompareTo($base)
+        if ($op -eq '') { return ($cmp -eq 0) }
+        if ($cmp -lt 0) { return $false }
+        $upper = [ForgeConstraint]::UpperBound($base, $op)
+        return ($ver.CompareTo($upper) -lt 0)
     }
-    
+
     # Максимальный тег под одно ограничение
     static [string]SelectBest([string[]]$tags, [string]$spec) {
         return [ForgeConstraint]::SelectCompatible($tags, [string[]]@($spec))
     }
-    
+
     # Максимальный тег под пересечение ограничений
     static [string]SelectCompatible([string[]]$tags, [string[]]$specs) {
         $best = $null
@@ -68,10 +77,15 @@ class ForgeConstraint {
                 if (-not [ForgeConstraint]::Test($tag, $spec)) { $ok = $false; break }
             }
             if (-not $ok) { continue }
-            $v = [ForgeConstraint]::Normalize([ForgeConstraint]::ParseTag($tag))
-            if ($null -eq $bestVer -or $v -gt $bestVer) {
-                $bestVer = $v
-                $best = $tag
+            $v = [ForgeVersion]::Parse($tag)
+            if ($null -eq $v) { continue }
+            if ($null -eq $bestVer) { $best = $tag; $bestVer = $v; continue }
+            $cmp = $v.CompareTo($bestVer)
+            if ($cmp -gt 0) { $best = $tag; $bestVer = $v; continue }
+            if ($cmp -eq 0) {
+                # Равные версии: приоритет у более точной записи тега
+                if ($v.Parts -gt $bestVer.Parts) { $best = $tag; $bestVer = $v }
+                elseif ($v.Parts -eq $bestVer.Parts -and [string]::CompareOrdinal($tag, $best) -gt 0) { $best = $tag; $bestVer = $v }
             }
         }
         return $best

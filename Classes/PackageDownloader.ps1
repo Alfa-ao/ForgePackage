@@ -22,6 +22,7 @@ class PackageDownloader {
         $this.Constraints = @{}
         if (Test-Path $packagesJsonPath) {
             $raw = Get-Content $packagesJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($raw.PSObject.Properties['api']) { $raw.PSObject.Properties.Remove('api') }
             if ($null -ne $raw.packages -and $raw.packages -isnot [array]) {
                 $raw.packages = [array]$raw.packages
             }
@@ -188,7 +189,6 @@ class PackageDownloader {
             }
         }
         
-        # Вложенные зависимости: резолв ограничений, запись только в лок
         if ($remoteForge.require) {
             foreach ($reqProp in $remoteForge.require.PSObject.Properties) {
                 $reqTag  = $reqProp.Name
